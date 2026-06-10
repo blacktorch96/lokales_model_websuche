@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lokale KI Websuche</title>
+  <style>
+    :root {
+      --blue: #2563eb;
+      --blue-dark: #1d4ed8;
+      --blue-light: #dbeafe;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --mono: 'Consolas', 'Monaco', 'Lucida Console', monospace;
+      --radius: 8px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.05);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14px;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--blue);
+      color: white;
+      padding: 0.875rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+    }
+    header h1 { font-size: 1.1rem; font-weight: 600; }
+    header .subtitle { font-size: 0.8rem; opacity: 0.75; margin-left: auto; }
+
+    /* ── Layout ── */
+    main { padding: 1.25rem; max-width: 1600px; margin: 0 auto; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+    .card-header {
+      padding: 0.625rem 1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .card-header .step {
+      width: 20px; height: 20px;
+      background: var(--blue-light);
+      color: var(--blue);
+      border-radius: 50%;
+      font-size: 0.7rem;
+      font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .card-header h2 {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      flex: 1;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: var(--blue-light);
+      color: var(--blue);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .card-body { padding: 0.875rem; }
+
+    /* ── Controls ── */
+    .controls-card { margin-bottom: 1rem; }
+    .controls-row {
+      display: flex;
+      gap: 0.875rem;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      margin-bottom: 0.875rem;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .field select,
+    .field input[type="number"] {
+      padding: 0.45rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.875rem;
+      background: white;
+      color: var(--text);
+      min-width: 160px;
+    }
+    .field select:focus,
+    .field input:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+    }
+    .question-row {
+      display: flex;
+      gap: 0.75rem;
+      align-items: flex-end;
+    }
+    #question {
+      flex: 1;
+      padding: 0.6rem 0.875rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      resize: vertical;
+      min-height: 72px;
+      max-height: 200px;
+      line-height: 1.55;
+    }
+    #question:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+    }
+    #submit-btn {
+      padding: 0.6rem 1.5rem;
+      background: var(--blue);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+      height: fit-content;
+      min-width: 110px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #submit-btn:hover:not(:disabled) { background: var(--blue-dark); }
+    #submit-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-spinner {
+      width: 12px; height: 12px;
+      border: 2px solid rgba(255,255,255,0.35);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    .btn-spinner.active { display: block; }
+
+    /* ── Status bar ── */
+    .status-bar {
+      padding: 0.5rem 1rem;
+      background: #eff6ff;
+      border-top: 1px solid #bfdbfe;
+      font-size: 0.78rem;
+      color: #1d4ed8;
+      display: none;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .status-bar.on { display: flex; }
+    .spinner {
+      width: 13px; height: 13px;
+      border: 2px solid #bfdbfe;
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Error ── */
+    .error-bar {
+      padding: 0.625rem 1rem;
+      background: #fee2e2;
+      border: 1px solid #fca5a5;
+      border-radius: var(--radius);
+      color: #b91c1c;
+      font-size: 0.85rem;
+      display: none;
+      margin-bottom: 1rem;
+    }
+    .error-bar.on { display: block; }
+
+    /* ── Output grid ── */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto auto auto;
+      gap: 1rem;
+    }
+
+    /* ── Panel textareas ── */
+    .panel-ta {
+      width: 100%;
+      padding: 0.625rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #f8fafc;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--text);
+      resize: vertical;
+      line-height: 1.55;
+    }
+    .panel-ta:focus { outline: none; }
+
+    /* ── Answer panel ── */
+    .answer-panel { grid-column: 1 / -1; }
+    .answer-content {
+      padding: 0.75rem 0.875rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #f8fafc;
+      font-size: 0.9rem;
+      line-height: 1.75;
+      min-height: 100px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      color: var(--text);
+    }
+    .answer-content.empty { color: var(--muted); font-style: italic; }
+
+    /* ── Stats grid ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+    }
+    .stat {
+      padding: 0.5rem 0.625rem;
+      background: #f8fafc;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    .stat-label {
+      font-size: 0.68rem;
+      color: var(--muted);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .stat-value {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-top: 2px;
+      font-family: var(--mono);
+    }
+
+    /* ── Sources ── */
+    .sources-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .source-item { font-size: 0.78rem; }
+    .source-title { color: var(--text); font-weight: 500; margin-bottom: 1px; }
+    .source-url {
+      color: var(--blue);
+      text-decoration: none;
+      word-break: break-all;
+    }
+    .source-url:hover { text-decoration: underline; }
+
+    .hint {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    @media (max-width: 800px) {
+      .grid { grid-template-columns: 1fr; }
+      .answer-panel { grid-column: 1; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+  </svg>
+  <h1>Lokale KI Websuche</h1>
+  <span class="subtitle">Ollama + DuckDuckGo</span>
+</header>
+
+<main>
+
+  <!-- Controls -->
+  <div class="card controls-card">
+    <div class="card-header">
+      <h2>Einstellungen &amp; Abfrage</h2>
+    </div>
+    <div class="card-body">
+      <div class="controls-row">
+        <div class="field">
+          <label for="model-select">Modell</label>
+          <select id="model-select"><option value="">Lade Modelle…</option></select>
+        </div>
+        <div class="field">
+          <label for="max-results">Suchergebnisse</label>
+          <input type="number" id="max-results" value="3" min="1" max="10">
+        </div>
+        <div class="field">
+          <label for="num-ctx">Kontextlänge (num_ctx)</label>
+          <input type="number" id="num-ctx" value="8192" min="512" max="131072" step="1024">
+        </div>
+        <div class="field">
+          <label for="temperature">Temperature <span id="temp-display" style="color:var(--blue);font-weight:600">0.2</span></label>
+          <input type="range" id="temperature" value="0.2" min="0" max="2" step="0.05"
+            style="width:160px;accent-color:var(--blue)">
+        </div>
+        <div class="field">
+          <label for="num-predict">Max. Tokens (num_predict, -1 = unbegrenzt)</label>
+          <input type="number" id="num-predict" value="-1" min="-1" max="32768" step="128" style="min-width:120px">
+        </div>
+      </div>
+      <div class="question-row">
+        <textarea id="question" placeholder="Frage eingeben … (Strg+Enter zum Senden)"></textarea>
+        <button id="submit-btn">
+          <div class="btn-spinner" id="btn-spinner"></div>
+          <span id="btn-label">&#9658;&nbsp;Suchen</span>
+        </button>
+      </div>
+    </div>
+    <div class="status-bar" id="status-bar">
+      <div class="spinner"></div>
+      <span id="status-text">Verarbeitung läuft…</span>
+    </div>
+  </div>
+
+  <div class="error-bar" id="error-bar"></div>
+
+  <!-- Output grid -->
+  <div class="grid">
+
+    <!-- 1. Suchquery -->
+    <div class="card">
+      <div class="card-header">
+        <div class="step">1</div>
+        <h2>Suchquery (an DuckDuckGo)</h2>
+        <span class="badge" id="badge-search">—</span>
+      </div>
+      <div class="card-body">
+        <textarea class="panel-ta" id="out-search" rows="3" readonly
+          placeholder="Generierte Suchanfrage erscheint hier…"></textarea>
+      </div>
+    </div>
+
+    <!-- Quellen -->
+    <div class="card">
+      <div class="card-header">
+        <div class="step" style="background:#dcfce7;color:#16a34a">&#128279;</div>
+        <h2>Gefundene Quellen</h2>
+        <span class="badge" id="badge-sources">—</span>
+      </div>
+      <div class="card-body">
+        <ul class="sources-list" id="sources-list">
+          <li class="source-item" style="color:var(--muted);font-style:italic">Noch keine Suche gestartet.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 2. LLM Prompt -->
+    <div class="card">
+      <div class="card-header">
+        <div class="step">2</div>
+        <h2>Prompt an das LLM</h2>
+        <span class="badge" id="badge-prompt">—</span>
+      </div>
+      <div class="card-body">
+        <textarea class="panel-ta" id="out-prompt" rows="10" readonly
+          placeholder="Vollständiger Prompt inkl. Webinhalt erscheint hier…"></textarea>
+        <p class="hint">Der Prompt enthält Systemanweisung + Frage + alle Webseiteninhalte.</p>
+      </div>
+    </div>
+
+    <!-- 4. Statistik -->
+    <div class="card">
+      <div class="card-header">
+        <div class="step">4</div>
+        <h2>Statistik</h2>
+      </div>
+      <div class="card-body">
+        <div class="stats-grid">
+          <div class="stat">
+            <div class="stat-label" title="API: prompt_eval_count">Prompt-Tokens</div>
+            <div class="stat-value" id="s-prompt-tok">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label" title="API: eval_count">Antwort-Tokens</div>
+            <div class="stat-value" id="s-eval-tok">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label" title="API: eval_count / (eval_duration / 1e9)">Tokens / Sek.</div>
+            <div class="stat-value" id="s-tps">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label" title="API: total_duration (ns → s)">Gesamtdauer</div>
+            <div class="stat-value" id="s-duration">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label" title="API: load_duration (ns → s)">Ladezeit Modell</div>
+            <div class="stat-value" id="s-load">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label" title="Berechnet: len(prompt) in Python">Prompt-Zeichen</div>
+            <div class="stat-value" id="s-chars">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label" title="API options: num_ctx">num_ctx</div>
+            <div class="stat-value" id="s-ctx">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label" title="API options: temperature">Temperature</div>
+            <div class="stat-value" id="s-temperature">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label" title="API options: num_predict (-1 = unbegrenzt)">num_predict</div>
+            <div class="stat-value" id="s-num-predict">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label" title="API: done_reason">Abbruchgrund</div>
+            <div class="stat-value" id="s-done-reason">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label" title="API: model">Modell</div>
+            <div class="stat-value" id="s-model" style="font-size:0.7rem">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Antwort – full width -->
+    <div class="card answer-panel">
+      <div class="card-header">
+        <div class="step">3</div>
+        <h2>Antwort des LLM</h2>
+        <span class="badge" id="badge-model">—</span>
+      </div>
+      <div class="card-body">
+        <div class="answer-content empty" id="out-answer">
+          Hier erscheint die Antwort des lokalen Sprachmodells…
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /grid -->
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  // ── Modelle laden ──────────────────────────────────────────────────────────
+  async function loadModels() {
+    try {
+      const res = await fetch('/api/models');
+      const data = await res.json();
+      const sel = $('model-select');
+      sel.innerHTML = '';
+      if (data.error || !data.models.length) {
+        sel.innerHTML = '<option value="">Keine Modelle / Ollama nicht erreichbar</option>';
+        return;
+      }
+      data.models.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        if (m.includes('gemma4')) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    } catch {
+      $('model-select').innerHTML = '<option value="">Ollama nicht erreichbar</option>';
+    }
+  }
+
+  // ── Hilfsfunktionen ────────────────────────────────────────────────────────
+  function setStatus(msg) {
+    $('status-text').textContent = msg;
+    $('status-bar').classList.add('on');
+  }
+  function clearStatus() { $('status-bar').classList.remove('on'); }
+
+  function showError(msg) {
+    $('error-bar').textContent = msg;
+    $('error-bar').classList.add('on');
+  }
+  function clearError() { $('error-bar').classList.remove('on'); }
+
+  function esc(s) {
+    return String(s ?? '')
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Statistik befüllen ────────────────────────────────────────────────────
+  function fillStats(s) {
+    $('s-prompt-tok').textContent  = s.prompt_eval_count ?? '—';
+    $('s-eval-tok').textContent    = s.eval_count ?? '—';
+    $('s-tps').textContent         = s.tokens_per_second != null ? s.tokens_per_second + ' t/s' : '—';
+    $('s-duration').textContent    = s.total_duration_s != null ? s.total_duration_s + ' s' : '—';
+    $('s-load').textContent        = s.load_duration_s != null ? s.load_duration_s + ' s' : '—';
+    $('s-chars').textContent       = s.prompt_chars != null ? s.prompt_chars.toLocaleString('de-DE') : '—';
+    $('s-ctx').textContent         = s.num_ctx ?? '—';
+    $('s-temperature').textContent = s.temperature != null ? s.temperature : '—';
+    $('s-num-predict').textContent = s.num_predict != null ? (s.num_predict === -1 ? '−1 (∞)' : s.num_predict) : '—';
+    $('s-done-reason').textContent = s.done_reason ?? '—';
+    $('s-model').textContent       = s.model ?? '—';
+  }
+
+  // ── Quellen anzeigen ──────────────────────────────────────────────────────
+  function fillSources(sources) {
+    const list = $('sources-list');
+    if (!sources?.length) {
+      list.innerHTML = '<li style="color:var(--muted)">Keine Quellen gefunden.</li>';
+      return;
+    }
+    list.innerHTML = sources.map((s, i) => `
+      <li class="source-item">
+        <div class="source-title">${i + 1}. ${esc(s.title)}</div>
+        <a class="source-url" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.url)}</a>
+      </li>`).join('');
+    $('badge-sources').textContent = sources.length;
+  }
+
+  // ── Abfrage absenden ──────────────────────────────────────────────────────
+  async function runQuery() {
+    const question = $('question').value.trim();
+    if (!question) { showError('Bitte eine Frage eingeben.'); return; }
+
+    clearError();
+    $('submit-btn').disabled = true;
+    $('btn-spinner').classList.add('active');
+    $('btn-label').textContent = 'Läuft…';
+
+    // Felder leeren
+    $('out-search').value = '';
+    $('out-prompt').value = '';
+    $('out-answer').textContent = 'Verarbeitung läuft…';
+    $('out-answer').classList.add('empty');
+    $('badge-search').textContent = '…';
+    $('badge-prompt').textContent = '…';
+    $('badge-model').textContent  = '…';
+    $('badge-sources').textContent = '…';
+
+    setStatus('Websuche wird durchgeführt und Seiten werden geladen…');
+
+    try {
+      const res = await fetch('/api/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question,
+          model: $('model-select').value,
+          max_results: parseInt($('max-results').value),
+          num_ctx: parseInt($('num-ctx').value),
+          temperature: parseFloat($('temperature').value),
+          num_predict: parseInt($('num-predict').value),
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || data.error) {
+        showError(data.error ?? 'Unbekannter Fehler');
+        return;
+      }
+
+      // 1. Suchquery
+      $('out-search').value = data.search_query ?? '';
+      $('badge-search').textContent = '✓';
+
+      // 2. LLM Prompt
+      $('out-prompt').value = data.llm_prompt ?? '';
+      const chars = (data.llm_prompt ?? '').length;
+      $('badge-prompt').textContent = chars.toLocaleString('de-DE') + ' Zeichen';
+
+      // 3. Antwort
+      $('out-answer').textContent = data.answer ?? '';
+      $('out-answer').classList.remove('empty');
+      $('badge-model').textContent = data.stats?.model ?? '—';
+
+      // 4. Statistik
+      fillStats(data.stats ?? {});
+
+      // Quellen
+      fillSources(data.sources ?? []);
+
+    } catch (e) {
+      showError('Netzwerkfehler: ' + e.message);
+    } finally {
+      $('submit-btn').disabled = false;
+      $('btn-spinner').classList.remove('active');
+      $('btn-label').textContent = '▶ Suchen';
+      clearStatus();
+    }
+  }
+
+  $('submit-btn').addEventListener('click', runQuery);
+  $('question').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) runQuery();
+  });
+
+  // Temperature-Slider: Wert live anzeigen
+  $('temperature').addEventListener('input', e => {
+    $('temp-display').textContent = parseFloat(e.target.value).toFixed(2);
+  });
+
+  loadModels();
+</script>
+
+</body>
+</html>
