@@ -1,0 +1,12 @@
+[project]
+name = "test-lokales-model-websuche"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "ddgs>=9.14.4",
+    "ollama>=0.6.2",
+    "requests>=2.34.2",
+]
