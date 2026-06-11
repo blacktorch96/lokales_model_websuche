@@ -295,6 +295,50 @@
       margin-top: 6px;
     }
 
+    /* Gewichtungs-Editor */
+    #weights-card[open] summary span:last-child { transform: rotate(90deg); display:inline-block; }
+    .weight-input {
+      padding: 3px 6px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 0.82rem;
+      width: 100%;
+      background: white;
+    }
+    .weight-input:focus { outline:none; border-color:var(--blue); }
+    .weight-num {
+      padding: 3px 6px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 0.82rem;
+      width: 60px;
+      text-align: right;
+      background: white;
+    }
+    .weight-num:focus { outline:none; border-color:var(--blue); }
+    .del-row-btn {
+      background: none;
+      border: none;
+      color: #ef4444;
+      cursor: pointer;
+      font-size: 1rem;
+      padding: 2px 4px;
+      border-radius: 3px;
+      line-height: 1;
+    }
+    .del-row-btn:hover { background: #fee2e2; }
+    .add-row-btn {
+      padding: 3px 10px;
+      border: 1px dashed var(--border);
+      background: white;
+      border-radius: 5px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .add-row-btn:hover { border-color: var(--blue); color: var(--blue); }
+    td { padding: 2px 4px; vertical-align: middle; }
+
     @media (max-width: 800px) {
       .grid { grid-template-columns: 1fr; }
       .answer-panel { grid-column: 1; }
@@ -342,6 +386,10 @@
           <label for="num-predict">Max. Tokens (num_predict, -1 = unbegrenzt)</label>
           <input type="number" id="num-predict" value="-1" min="-1" max="32768" step="128" style="min-width:120px">
         </div>
+        <div class="field">
+          <label for="max-total-chunks">Max. Chunks gesamt</label>
+          <input type="number" id="max-total-chunks" value="8" min="1" max="20" style="min-width:100px">
+        </div>
       </div>
       <div class="question-row">
         <textarea id="question" placeholder="Frage eingeben … (Strg+Enter zum Senden)"></textarea>
@@ -359,6 +407,61 @@
 
   <div class="error-bar" id="error-bar"></div>
 
+  <!-- Gewichtungen-Editor -->
+  <details class="card" id="weights-card" style="margin-bottom:1rem">
+    <summary class="card-header" style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:0.5rem">
+      <div class="step" style="background:#fef9c3;color:#854d0e">&#9881;</div>
+      <h2 style="flex:1">Gewichtungen (URL &amp; Begriffe)</h2>
+      <span class="badge" id="weights-saved-badge" style="display:none;background:#dcfce7;color:#15803d">Gespeichert</span>
+      <span style="font-size:0.75rem;color:var(--muted)">▶</span>
+    </summary>
+    <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem">
+
+      <!-- URL-Gewichtungen -->
+      <div>
+        <div style="font-size:0.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">
+          URL-Gewichtungen
+          <span style="font-weight:400;font-size:0.7rem">(erstes passendes Muster gewinnt)</span>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:0.82rem" id="url-table">
+          <thead>
+            <tr style="color:var(--muted)">
+              <th style="text-align:left;padding:3px 6px;border-bottom:1px solid var(--border)">URL-Muster</th>
+              <th style="width:70px;padding:3px 6px;border-bottom:1px solid var(--border)">Gewicht</th>
+              <th style="width:30px;border-bottom:1px solid var(--border)"></th>
+            </tr>
+          </thead>
+          <tbody id="url-tbody"></tbody>
+        </table>
+        <button class="add-row-btn" onclick="addUrlRow()" style="margin-top:6px">+ Zeile</button>
+      </div>
+
+      <!-- Begriff-Bonus -->
+      <div>
+        <div style="font-size:0.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">
+          Begriff-Bonus
+          <span style="font-weight:400;font-size:0.7rem">(pro Vorkommen im Chunk)</span>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:0.82rem" id="term-table">
+          <thead>
+            <tr style="color:var(--muted)">
+              <th style="text-align:left;padding:3px 6px;border-bottom:1px solid var(--border)">Begriff</th>
+              <th style="width:70px;padding:3px 6px;border-bottom:1px solid var(--border)">Bonus</th>
+              <th style="width:30px;border-bottom:1px solid var(--border)"></th>
+            </tr>
+          </thead>
+          <tbody id="term-tbody"></tbody>
+        </table>
+        <button class="add-row-btn" onclick="addTermRow()" style="margin-top:6px">+ Zeile</button>
+      </div>
+
+    </div>
+    <div style="padding:0.625rem 1rem;border-top:1px solid var(--border);display:flex;gap:0.75rem;align-items:center">
+      <button id="save-weights-btn" style="padding:0.4rem 1.25rem;background:var(--blue);color:white;border:none;border-radius:6px;font-size:0.82rem;font-weight:600;cursor:pointer">Speichern</button>
+      <span id="weights-status" style="font-size:0.78rem;color:var(--muted)"></span>
+    </div>
+  </details>
+
   <!-- Output grid -->
   <div class="grid">
 
@@ -370,8 +473,12 @@
         <span class="badge" id="badge-search">—</span>
       </div>
       <div class="card-body">
-        <textarea class="panel-ta" id="out-search" rows="3" readonly
+        <textarea class="panel-ta" id="out-search" rows="2" readonly
           placeholder="Generierte Suchanfrage erscheint hier…"></textarea>
+        <div id="resolved-question-row" style="display:none;margin-top:6px">
+          <span style="font-size:0.72rem;color:var(--muted);font-weight:500">Aufgelöste Frage:</span>
+          <div id="out-resolved" style="font-size:0.8rem;color:var(--text);margin-top:2px;padding:4px 6px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:4px"></div>
+        </div>
       </div>
     </div>
 
@@ -455,6 +562,22 @@
             <div class="stat-label" title="API: model">Modell</div>
             <div class="stat-value" id="s-model" style="font-size:0.7rem">—</div>
           </div>
+          <div class="stat">
+            <div class="stat-label" title="Chunks mit Score > 0, max. 2 pro Quelle">Chunks gefunden</div>
+            <div class="stat-value" id="s-chunks-found">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label" title="Nach Entfernung nahezu identischer Chunks">Nach Dedupe</div>
+            <div class="stat-value" id="s-chunks-dedup">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label" title="Top-N Chunks, die in den Prompt eingingen">Chunks gewählt</div>
+            <div class="stat-value" id="s-chunks-sel">—</div>
+          </div>
+          <div class="stat" style="grid-column:1/-1">
+            <div class="stat-label" title="Relevanzscore der gewählten Chunks (absteigend)">Top-Scores</div>
+            <div class="stat-value" id="s-top-scores" style="font-size:0.75rem;letter-spacing:0.02em">—</div>
+          </div>
         </div>
       </div>
     </div>
@@ -534,6 +657,12 @@
     $('s-num-predict').textContent = s.num_predict != null ? (s.num_predict === -1 ? '−1 (∞)' : s.num_predict) : '—';
     $('s-done-reason').textContent = s.done_reason ?? '—';
     $('s-model').textContent       = s.model ?? '—';
+
+    const r = s.retrieval ?? {};
+    $('s-chunks-found').textContent = r.total_chunks_found ?? '—';
+    $('s-chunks-dedup').textContent = r.chunks_after_dedupe ?? '—';
+    $('s-chunks-sel').textContent   = r.chunks_selected ?? '—';
+    $('s-top-scores').textContent   = r.top_scores?.join(' · ') ?? '—';
   }
 
   // ── Quellen anzeigen ──────────────────────────────────────────────────────
@@ -584,6 +713,7 @@
           num_ctx: parseInt($('num-ctx').value),
           temperature: parseFloat($('temperature').value),
           num_predict: parseInt($('num-predict').value),
+          max_total_chunks: parseInt($('max-total-chunks').value),
         }),
       });
 
@@ -594,9 +724,16 @@
         return;
       }
 
-      // 1. Suchquery
+      // 1. Suchquery + aufgelöste Frage
       $('out-search').value = data.search_query ?? '';
       $('badge-search').textContent = '✓';
+      const resolved = data.resolved_question ?? '';
+      if (resolved && resolved !== question) {
+        $('out-resolved').textContent = resolved;
+        $('resolved-question-row').style.display = 'block';
+      } else {
+        $('resolved-question-row').style.display = 'none';
+      }
 
       // 2. LLM Prompt
       $('out-prompt').value = data.llm_prompt ?? '';
@@ -634,6 +771,66 @@
     $('temp-display').textContent = parseFloat(e.target.value).toFixed(2);
   });
 
+  // ── Gewichtungs-Editor ─────────────────────────────────────────────────────
+
+  function makeRow(tbody, values, isNum) {
+    const tr = document.createElement('tr');
+    const [val, weight] = values;
+    tr.innerHTML = `
+      <td><input class="weight-input" type="text" value="${esc(String(val))}"></td>
+      <td><input class="weight-num" type="number" value="${weight}" step="1"></td>
+      <td><button class="del-row-btn" title="Zeile löschen">✕</button></td>`;
+    tr.querySelector('.del-row-btn').addEventListener('click', () => tr.remove());
+    tbody.appendChild(tr);
+  }
+
+  function addUrlRow()  { makeRow($('url-tbody'),  ['', 0]); }
+  function addTermRow() { makeRow($('term-tbody'), ['', 0]); }
+
+  function readTable(tbody) {
+    return Array.from(tbody.querySelectorAll('tr')).map(tr => {
+      const inputs = tr.querySelectorAll('input');
+      return [inputs[0].value.trim(), parseInt(inputs[1].value) || 0];
+    }).filter(([v]) => v !== '');
+  }
+
+  async function loadWeightsConfig() {
+    try {
+      const res = await fetch('/api/retrieval-config');
+      const cfg = await res.json();
+      $('url-tbody').innerHTML = '';
+      $('term-tbody').innerHTML = '';
+      (cfg.source_weights || []).forEach(row => makeRow($('url-tbody'),  row));
+      (cfg.bonus_terms    || []).forEach(row => makeRow($('term-tbody'), row));
+    } catch (e) {
+      $('weights-status').textContent = 'Fehler beim Laden: ' + e.message;
+    }
+  }
+
+  $('save-weights-btn').addEventListener('click', async () => {
+    const payload = {
+      source_weights: readTable($('url-tbody')),
+      bonus_terms:    readTable($('term-tbody')),
+    };
+    try {
+      const res = await fetch('/api/retrieval-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        $('weights-status').textContent = '✓ Gespeichert';
+        setTimeout(() => { $('weights-status').textContent = ''; }, 2500);
+      } else {
+        $('weights-status').textContent = 'Fehler: ' + (data.error || '?');
+      }
+    } catch (e) {
+      $('weights-status').textContent = 'Fehler: ' + e.message;
+    }
+  });
+
+  loadWeightsConfig();
   loadModels();
 </script>
 
